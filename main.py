@@ -1,23 +1,31 @@
 #!/usr/bin/env python3
 """One Spreadsheet Formula That Saves an Hour.
 
-One reusable Google Sheets formula that totals a raw list by category --
-no pivot table, no drag-down, no manual subtotal pass. main.py writes the
-formula guide (formula + tiny example table + when-to-use line + error
-checklist) to /output/entry.txt, inside the 1-1000 character gate.
+One reusable Google Sheets formula that turns a raw list into a ranked
+report -- category, total and share of total -- in a single paste: no
+pivot table, no helper columns, no manual sort, no percentage math.
+main.py writes the formula guide (formula + tiny example table +
+when-to-use line + error checklist) to /output/entry.txt, inside the
+1-1000 character gate.
 
 Stdlib only -- the grader has no third-party packages.
 """
 
 import os
 
-# --- the formula: one QUERY that builds the whole summary table ---
+# --- the formula: one LET that builds the whole ranked report ---
+# QUERY groups and totals; SEQUENCE ranks; INDEX/SUM adds the share.
+# Share comes out as a fraction (0.42) -- the guide tells the reader
+# to format that column as %.
 FORMULA = (
-    '=QUERY(A2:B,"select A, sum(B) where A is not null group by A '
-    'order by sum(B) desc label A \'Category\', sum(B) \'Total\'",0)'
+    '=LET(t,QUERY(A2:B,"select A, sum(B) where A is not null '
+    'group by A order by sum(B) desc",0),{"Rank","Category","Total",'
+    '"Share";SEQUENCE(ROWS(t)),t,ARRAYFORMULA(INDEX(t,,2)/'
+    'SUM(INDEX(t,,2)))})'
 )
 
 EXAMPLE = (
+    "Tape  20\n"
     "Pens  12\n"
     "Paper  8\n"
     "Pens  5\n"
@@ -25,31 +33,30 @@ EXAMPLE = (
 )
 
 RESULT = (
-    "Category  Total\n"
-    "Pens      17\n"
-    "Paper     11"
+    "Rank  Category  Total  Share\n"
+    "1  Tape  20  41.7%\n"
+    "2  Pens  17  35.4%\n"
+    "3  Paper  11  22.9%"
 )
 
 WHEN = (
-    "any list you would otherwise sort and subtotal by hand, or build a "
-    "pivot table for -- sales by product, hours by project, spend by "
-    "category. One paste replaces the whole manual pass, however long "
-    "the list grows."
+    "any list you would otherwise pivot, sort and percentage by hand. "
+    "One paste replaces the pivot, the helper columns and the sort, "
+    "and stays live as rows are added."
 )
 
 CHECKS = (
     "- Wrong range: A2:B must start at the first data row; a header "
-    "inside the range becomes a category of its own.\n"
+    "inside becomes a category.\n"
     "- Text in B: \"12\" or \"$12\" sums as 0 -- strip symbols and "
     "spaces first.\n"
-    "- Blanks in A: dropped by the filter; a stray space in A makes "
-    "a phantom group.\n"
-    "- Locale: where ; is the argument separator, use ; between the "
-    "three QUERY arguments."
+    "- Blanks in A: dropped; a stray space in A makes a phantom group.\n"
+    "- Share shows 0.42: format that column as %; the formula returns "
+    "fractions."
 )
 
 SECTIONS = [
-    "ONE FORMULA: TOTAL BY CATEGORY -- NO PIVOT TABLE",
+    "ONE FORMULA: RANKED REPORT -- NO PIVOT, NO HELPERS",
     "Google Sheets. Paste into any empty cell:",
     "",
     FORMULA,
